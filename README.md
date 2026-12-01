@@ -20,9 +20,10 @@ crops, stores, identifies, or modifies the submitted image.
 - An ONNX Runtime shared library. Version 1.23.2 is used by the Docker image and
   matches the pinned Go binding.
 
-Download the appropriate ONNX Runtime 1.23.2 archive from the
-[official releases](https://github.com/microsoft/onnxruntime/releases/tag/v1.23.2),
-extract it, and set `ONNXRUNTIME_LIB` to the full path of its shared library:
+Download the ONNX Runtime 1.23.2
+[NuGet package](https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime/1.23.2)
+(a zip archive), extract `runtimes/<platform>/native/` for your platform, and set
+`ONNXRUNTIME_LIB` to the full path of its shared library:
 
 ```sh
 export ONNXRUNTIME_LIB=/absolute/path/to/libonnxruntime.dylib  # macOS

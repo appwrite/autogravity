@@ -1,21 +1,38 @@
 # syntax=docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e
 
-FROM scratch AS onnxruntime-amd64
-ADD --checksum=sha256:1fa4dcaef22f6f7d5cd81b28c2800414350c10116f5fdd46a2160082551c5f9b \
-    https://github.com/microsoft/onnxruntime/releases/download/v1.23.2/onnxruntime-linux-x64-1.23.2.tgz /onnxruntime.tgz
-
-FROM scratch AS onnxruntime-arm64
-ADD --checksum=sha256:7c63c73560ed76b1fac6cff8204ffe34fe180e70d6582b5332ec094810241e5c \
-    https://github.com/microsoft/onnxruntime/releases/download/v1.23.2/onnxruntime-linux-aarch64-1.23.2.tgz /onnxruntime.tgz
-
-FROM onnxruntime-${TARGETARCH} AS onnxruntime
+# Microsoft no longer serves the ONNX Runtime release archives from GitHub, so the
+# library comes from the official Microsoft.ML.OnnxRuntime NuGet package. Its
+# linux-x64 and linux-arm64 libonnxruntime.so are the same files the 1.23.2
+# release archives shipped, checked by hash below.
+FROM scratch AS onnxruntime
+ADD --checksum=sha256:25fe172f7fcdf34f2b5b02c8b997f6b88abc282956849d4af4335af23d0c4e4a \
+    https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.23.2/microsoft.ml.onnxruntime.1.23.2.nupkg /onnxruntime.nupkg
 
 FROM golang:1.26-bookworm@sha256:dc40a13b61304647ed7e5d581d246b86413dfc29d63c6d018310feb93cd98fc0 AS builder
 ARG VERSION=dev
 ARG COMMIT=unknown
-COPY --from=onnxruntime /onnxruntime.tgz /tmp/onnxruntime.tgz
-RUN mkdir -p /opt/onnxruntime \
-    && tar -xzf /tmp/onnxruntime.tgz --strip-components=1 -C /opt/onnxruntime
+ARG TARGETARCH
+COPY --from=onnxruntime /onnxruntime.nupkg /tmp/onnxruntime.nupkg
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends unzip \
+    && rm -rf /var/lib/apt/lists/* \
+    && case "${TARGETARCH}" in \
+      amd64) rid=linux-x64; sum=13ab8084954fa4a47c777880180b90810d6020f021441395712b48a75b74c68b ;; \
+      arm64) rid=linux-arm64; sum=648ffa64fbe027ae27139109410900cf776a030dec2dbbac51053318cc44c286 ;; \
+      *) echo "unsupported TARGETARCH ${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+    && mkdir -p /opt/onnxruntime/lib \
+    && unzip -j -q /tmp/onnxruntime.nupkg \
+      "runtimes/${rid}/native/libonnxruntime.so" \
+      "runtimes/${rid}/native/libonnxruntime_providers_shared.so" \
+      -d /opt/onnxruntime/lib \
+    && cd /opt/onnxruntime/lib \
+    && echo "${sum}  libonnxruntime.so" | sha256sum -c - \
+    && mv libonnxruntime.so libonnxruntime.so.1.23.2 \
+    && ln -s libonnxruntime.so.1.23.2 libonnxruntime.so.1 \
+    && ln -s libonnxruntime.so.1 libonnxruntime.so \
+    && chmod 0755 libonnxruntime.so.1.23.2 libonnxruntime_providers_shared.so \
+    && rm /tmp/onnxruntime.nupkg
 ADD --checksum=sha256:8d10d2f3bb75ae3b6d527c77944fc5e7dcd94b29809d47a739a7a728a912b491 --chmod=0444 \
     https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2net.onnx /opt/models/u2net.onnx
 COPY models/u2net-int8.onnx /opt/models/u2net-int8.onnx
