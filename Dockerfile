@@ -8,7 +8,7 @@ FROM scratch AS onnxruntime
 ADD --checksum=sha256:25fe172f7fcdf34f2b5b02c8b997f6b88abc282956849d4af4335af23d0c4e4a \
     https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.23.2/microsoft.ml.onnxruntime.1.23.2.nupkg /onnxruntime.nupkg
 
-FROM golang:1.26-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff AS builder
+FROM golang:1.27-bookworm@sha256:c86144cee9ad7147914f483dad1b52a6442f6330eb5f092b9647d1719822990c AS builder
 ARG VERSION=dev
 ARG COMMIT=unknown
 ARG TARGETARCH
